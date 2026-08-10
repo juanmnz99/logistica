@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Hoja de Entrega con QR</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app no-print">
+  <header class="app-header">
+    <h1>Hoja de Entrega con QR</h1>
+    <p class="subtitle">Cargá los datos de Cliente, Ubicación y Máquina (texto o PDF). Al subir un PDF se extraen los datos solos; revisalos y corregí lo que haga falta antes de generar la hoja.</p>
+  </header>
+
+  <main class="grid">
+
+    <!-- CLIENTE -->
+    <section class="card" id="section-cliente">
+      <h2>1. Cliente</h2>
+      <div class="input-row">
+        <textarea id="cliente-texto" rows="5" placeholder="Pegá acá el texto con los datos del cliente (nombre, teléfono, mail)..."></textarea>
+        <div class="file-row">
+          <label class="file-btn">
+            Cargar PDF
+            <input type="file" id="cliente-pdf" accept="application/pdf">
+          </label>
+          <span class="file-name" id="cliente-pdf-name"></span>
+        </div>
+        <button class="extract-btn" data-target="cliente">Extraer datos automáticamente</button>
+      </div>
+      <div class="fields">
+        <label>Nombre
+          <input type="text" id="cliente-nombre" placeholder="Nombre y apellido / razón social">
+        </label>
+        <label>Teléfono
+          <input type="text" id="cliente-telefono" placeholder="+54 9 11 1234-5678">
+        </label>
+        <label>Email
+          <input type="email" id="cliente-email" placeholder="cliente@mail.com">
+        </label>
+      </div>
+    </section>
+
+    <!-- UBICACION -->
+    <section class="card" id="section-ubicacion">
+      <h2>2. Ubicación de entrega</h2>
+      <div class="input-row">
+        <textarea id="ubicacion-texto" rows="5" placeholder="Pegá acá el texto con la dirección de entrega (o un link de Google Maps)..."></textarea>
+        <div class="file-row">
+          <label class="file-btn">
+            Cargar PDF
+            <input type="file" id="ubicacion-pdf" accept="application/pdf">
+          </label>
+          <span class="file-name" id="ubicacion-pdf-name"></span>
+        </div>
+        <button class="extract-btn" data-target="ubicacion">Extraer datos automáticamente</button>
+      </div>
+      <div class="fields">
+        <label>Dirección escrita
+          <input type="text" id="ubicacion-direccion" placeholder="Calle 123, Localidad, Provincia">
+        </label>
+        <label>Link de Google Maps (opcional)
+          <input type="text" id="ubicacion-maps-link" placeholder="Si pegás un link de Maps se usa directo, si no se arma con la dirección">
+        </label>
+      </div>
+    </section>
+
+    <!-- MAQUINA -->
+    <section class="card" id="section-maquina">
+      <h2>3. Máquina a entregar</h2>
+      <div class="input-row">
+        <textarea id="maquina-texto" rows="5" placeholder="Pegá acá el texto con los datos de la máquina (n° de serie, características, observaciones)..."></textarea>
+        <div class="file-row">
+          <label class="file-btn">
+            Cargar PDF
+            <input type="file" id="maquina-pdf" accept="application/pdf">
+          </label>
+          <span class="file-name" id="maquina-pdf-name"></span>
+        </div>
+        <button class="extract-btn" data-target="maquina">Extraer datos automáticamente</button>
+      </div>
+      <div class="fields">
+        <label>Número de serie
+          <input type="text" id="maquina-serie" placeholder="N° de serie">
+        </label>
+        <label>Modelo / Características
+          <textarea id="maquina-caracteristicas" rows="3" placeholder="Modelo, motor, chasis, capacidad, altura, etc."></textarea>
+        </label>
+        <label>Observaciones especiales (fecha de entrega, requerimientos)
+          <textarea id="maquina-observaciones" rows="2" placeholder="Ej: Entregar antes del 20/08, agregar funda protectora, avisar 1 hora antes..."></textarea>
+        </label>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="config-row">
+    <label>Código de país (WhatsApp)
+      <input type="text" id="config-codigo-pais" value="54" size="4">
+    </label>
+    <label class="checkbox-label">
+      <input type="checkbox" id="config-celular-ar" checked>
+      Es celular argentino (agrega el 9 después del código de país)
+    </label>
+  </div>
+
+  <div class="generate-row">
+    <button id="generar-btn">Generar hoja de entrega</button>
+  </div>
+</div>
+
+<!-- HOJA IMPRIMIBLE -->
+<div class="print-sheet" id="print-sheet" style="display:none;">
+  <div class="print-toolbar no-print">
+    <button id="imprimir-btn">Imprimir / Guardar PDF</button>
+    <button id="volver-btn">Volver a editar</button>
+  </div>
+
+  <div class="sheet-page">
+    <div class="sheet-header">
+      <h2>Hoja de Entrega</h2>
+      <span id="sheet-fecha"></span>
+    </div>
+
+    <div class="sheet-body">
+      <div class="sheet-lines">
+        <div class="sheet-line">
+          <span class="sheet-label">MÁQUINA</span>
+          <span class="sheet-value" id="sheet-maquina"></span>
+        </div>
+        <div class="sheet-line">
+          <span class="sheet-label">CLIENTE</span>
+          <span class="sheet-value" id="sheet-cliente"></span>
+        </div>
+        <div class="sheet-line">
+          <span class="sheet-label">DIRECCIÓN DE ENTREGA</span>
+          <span class="sheet-value" id="sheet-direccion"></span>
+        </div>
+      </div>
+
+      <div class="sheet-qrs">
+        <div class="qr-box">
+          <div class="qr-canvas" id="qr-maps"></div>
+          <span class="qr-label">Ubicación (Mapa)</span>
+        </div>
+        <div class="qr-box">
+          <div class="qr-canvas" id="qr-whatsapp"></div>
+          <span class="qr-label">WhatsApp</span>
+        </div>
+        <div class="qr-box">
+          <div class="qr-canvas" id="qr-cliente"></div>
+          <span class="qr-label">Datos del cliente</span>
+        </div>
+        <div class="qr-box">
+          <div class="qr-canvas" id="qr-tel"></div>
+          <span class="qr-label">Llamar (teléfono)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
