@@ -279,23 +279,42 @@ function limpiarQR(contenedorId) {
   return el;
 }
 
-function generarQR(contenedorId, texto) {
+// La librería qrcodejs (build de cdnjs que usamos) tiene un bug real: su
+// codificador de texto reutiliza un mismo array entre caracteres y no lo
+// limpia, así que apenas aparece una tilde, "ñ", "°", etc., TODO el texto
+// que sigue se codifica mal y crece muchísimo de tamaño — terminando en
+// "code length overflow" incluso con textos cortos. La solución es no
+// mandarle nunca caracteres no-ASCII: sacamos tildes/diéresis, cambiamos
+// "ñ"/"Ñ" por "n"/"N", "°" y símbolos raros por equivalentes simples.
+const REGEX_DIACRITICOS = new RegExp("[\\u0300-\\u036f]", "g");
+
+function paraQR(texto) {
+  return (texto || "")
+    .normalize("NFD")
+    .replace(REGEX_DIACRITICOS, "") // tildes y diéresis
+    .replace(/[°ºª]/g, "")
+    .replace(/[–—]/g, "-")
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[^\x00-\x7F]/g, ""); // cualquier otro caracter no-ASCII remanente
+}
+
+function generarQR(contenedorId, textoOriginal) {
   const el = limpiarQR(contenedorId);
+  const texto = paraQR(textoOriginal);
   if (!texto) {
     el.innerHTML = '<span style="font-size:11px;color:#999;">Sin datos suficientes</span>';
     return;
   }
 
-  // La librería qrcodejs a veces falla con "code length overflow" cuando el
-  // texto es largo (ej: vCard con observaciones extensas). Reintentamos con
-  // menor nivel de corrección de errores (más capacidad de datos) y, si
-  // sigue sin entrar, recortamos el texto para no romper la generación del
-  // resto de los QR.
+  // Por las dudas (textos realmente muy largos) dejamos además un par de
+  // reintentos con menor nivel de corrección y recorte, para no romper la
+  // generación del resto de los QR.
   const intentos = [
     { texto, correctLevel: QRCode.CorrectLevel.M },
     { texto, correctLevel: QRCode.CorrectLevel.L },
-    { texto: texto.slice(0, 600), correctLevel: QRCode.CorrectLevel.L },
     { texto: texto.slice(0, 300), correctLevel: QRCode.CorrectLevel.L },
+    { texto: texto.slice(0, 120), correctLevel: QRCode.CorrectLevel.L },
   ];
 
   for (const intento of intentos) {
