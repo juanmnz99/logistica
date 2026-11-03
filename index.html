@@ -1,169 +1,777 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Generador de Hoja de Entrega con QR</title>
-<link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoja de Entrega con QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--azul:#0d3b66;--azul2:#1f5f99;--celeste:#eaf2fb;--gris:#64707d;--borde:#dbe1e8;--fondo:#eef1f5;--ok:#1d7a46;--rojo:#c0262d;--amar:#fff4d6}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:#1b2330;font-size:14px}
+
+/* ===== barra superior ===== */
+.top{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+.top h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap}
+.pasos{display:flex;gap:6px;font-size:12px;flex:1;flex-wrap:wrap}
+.paso{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.75)}
+.paso i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);font-size:11px;font-weight:700}
+.paso.on{background:#fff;color:var(--azul)} .paso.on i{background:var(--azul);color:#fff}
+.paso.done i{background:#3fb37a;color:#fff}
+.btn{border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.pri{background:#ffb703;color:#1b2330}.btn.pri:hover{background:#ffc93a}
+.btn.ghost{background:rgba(255,255,255,.12);color:#fff}
+.btn.sec{background:var(--celeste);color:var(--azul)}
+.btn.sm{padding:5px 10px;font-size:12px}
+
+/* ===== layout ===== */
+.wrap{display:grid;grid-template-columns:minmax(420px,520px) 1fr;gap:16px;padding:14px 16px;align-items:start}
+@media (max-width:1050px){.wrap{grid-template-columns:1fr}}
+.col-form{display:flex;flex-direction:column;gap:10px}
+.col-prev{position:sticky;top:64px}
+.prev-head{display:flex;justify-content:space-between;align-items:center;margin:0 2px 6px;font-size:12px;color:var(--gris);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+#prevBox{background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(13,59,102,.12);overflow:hidden;position:relative}
+#prevBox .hoja{transform-origin:0 0;position:absolute;top:0;left:0}
+
+/* ===== carga ===== */
+.drop{display:flex;align-items:center;gap:12px;border:2px dashed #9dbbe0;background:#fff;border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{background:var(--celeste);border-color:var(--azul2)}
+.drop .ic{width:40px;height:40px;border-radius:10px;background:var(--celeste);display:grid;place-items:center;flex:none}
+.drop b{display:block;color:var(--azul)}
+.drop small{color:var(--gris)}
+.drop.cargado{border-style:solid;border-color:#3fb37a;background:#effaf4}
+.drop.cargado .ic{background:#d5f2e2}
+#estado{font-size:12.5px;margin:-4px 2px 0}
+#estado.err{color:var(--rojo)}
+
+/* ===== tarjetas ===== */
+.card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px 12px}
+.card h2{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--azul);margin:0 0 6px}
+.card h2 svg{width:16px;height:16px}
+.g{display:grid;gap:6px 8px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g21{grid-template-columns:2fr 1fr}.g12{grid-template-columns:1fr 2fr}
+.f label{display:block;font-size:11px;font-weight:600;color:var(--gris);margin:2px 0 2px}
+input,textarea{width:100%;padding:7px 9px;border:1px solid var(--borde);border-radius:7px;font:inherit;font-size:13.5px;background:#fff;color:#1b2330}
+textarea{resize:vertical;min-height:54px;line-height:1.35}
+input:focus,textarea:focus{outline:2px solid #9cc0e6;border-color:var(--azul2)}
+.filled{background:#f0f7ff;border-color:#b9d4f1}
+.sub{margin-top:8px;padding:8px 10px;border-radius:8px;background:#f7f9fb;border:1px dashed var(--borde)}
+.sub .tt{font-size:11px;font-weight:700;color:var(--azul2);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center}
+.sw{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--gris);font-weight:500;cursor:pointer}
+.sw input{width:auto;margin:0}
+.items-row{display:grid;grid-template-columns:96px 1fr 28px;gap:6px;margin-bottom:5px}
+.qty{display:grid;grid-template-columns:26px 1fr 26px;border:1px solid var(--borde);border-radius:7px;overflow:hidden}
+.qty button{border:0;background:var(--celeste);color:var(--azul);font-weight:800;font-size:15px;cursor:pointer;padding:0}
+.qty button:hover{background:#d5e5f7}
+.qty input.iq{border:0;border-radius:0;text-align:center;padding:7px 2px;font-weight:700}
+.sug{margin-top:8px;border-top:1px dashed var(--borde);padding-top:8px}
+.sug-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.sug-top b{font-size:11px;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;border:1px solid var(--borde);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:11.5px;cursor:pointer;color:var(--gris)}
+.seg button.on{background:var(--azul);color:#fff}
+.grp{display:grid;grid-template-columns:100px 1fr;gap:6px;align-items:center;padding:3px 0}
+.grp>span{font-size:11.5px;font-weight:700;color:var(--azul)}
+.grp .ops{display:flex;flex-wrap:wrap;gap:4px}
+.op{border:1px solid var(--borde);background:#fff;border-radius:999px;padding:3px 9px;font:inherit;font-size:11.5px;cursor:pointer;color:#33404d}
+.op:hover{background:var(--celeste)}
+.op.on{background:#e3f4ea;border-color:#3fb37a;color:#14603a;font-weight:700}
+.op.on::before{content:'✓ '}
+.items-row.sg .id{background:#f6fbf8}
+.crow{display:grid;grid-template-columns:1fr 1fr 28px;gap:6px;margin-bottom:5px}
+.crow.hd{margin-bottom:0}.crow.hd label{font-size:11px;font-weight:600;color:var(--gris)}
+.crow:first-child .cn{border-left:3px solid #3fb37a}
+.contl{margin-top:1mm}
+.contl .c1{font-size:14pt;font-weight:700;line-height:1.25}
+.contl .c1 small{font-size:10.5pt;font-weight:600;color:#333}
+.contl .cx{font-size:11pt;margin-top:1mm;color:#222}
+.contl .cx b{color:#111}
+.contl b,.contl small{white-space:nowrap}
+.del{border:0;background:none;color:var(--rojo);font-size:18px;cursor:pointer;border-radius:6px}
+.del:hover{background:#fde8e9}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.chips button{border:1px solid var(--borde);background:#fff;border-radius:999px;padding:3px 9px;font:inherit;font-size:11.5px;cursor:pointer;color:var(--azul)}
+.chips button:hover{background:var(--celeste)}
+details.raw{font-size:11.5px;color:var(--gris);margin-top:6px}
+details.raw pre{white-space:pre-wrap;background:#f6f7f9;padding:6px;border-radius:6px;max-height:200px;overflow:auto}
+
+/* ===== HOJA (A4 apaisado, 285 x 198 mm útiles) ===== */
+.hoja{width:285mm;height:198mm;background:#fff;color:#111;display:flex;flex-direction:column;font-family:Inter,system-ui,Arial,sans-serif;overflow:hidden}
+.h-head{background:var(--azul);color:#fff;border-radius:3mm;padding:4mm 6mm;display:flex;justify-content:space-between;align-items:center;gap:6mm}
+.h-head .k{font-size:9pt;letter-spacing:.18em;font-weight:700;opacity:.8}
+.h-head .cli{font-size:20pt;font-weight:800;line-height:1.1;margin-top:1mm}
+.h-head .der{display:flex;gap:3mm;align-items:stretch}
+.pill{background:rgba(255,255,255,.12);border-radius:2mm;padding:2mm 4mm;text-align:center;min-width:30mm}
+.pill small{display:block;font-size:7.5pt;letter-spacing:.12em;opacity:.8;font-weight:600}
+.pill b{font-size:13pt;font-weight:800;white-space:nowrap}
+.pill.hl{background:#ffb703;color:#1b2330}
+.h-main{display:grid;grid-template-columns:1fr 92mm;gap:5mm;margin-top:4mm}
+.h-info{display:flex;flex-direction:column;gap:3mm;min-width:0}
+.box{border:1px solid #d5dce5;border-radius:2.5mm;padding:2.5mm 4mm;position:relative}
+.box .t{display:flex;align-items:center;gap:2mm;font-size:8pt;letter-spacing:.14em;font-weight:800;color:var(--azul2);text-transform:uppercase}
+.box .t svg{width:4mm;height:4mm}
+.box .v{font-size:15pt;font-weight:700;line-height:1.25;margin-top:1mm;white-space:pre-line;word-break:break-word}
+.box .s{font-size:10.5pt;color:#333;margin-top:.8mm;white-space:pre-line}
+.box .s b{color:#111}
+.box.eq{background:var(--celeste);border-color:#b9d4f1}
+.box.eq .v{font-size:16pt}
+.serie{display:inline-block;margin-top:1.5mm;font-size:11pt;font-weight:700;background:#fff;border:1px solid #b9d4f1;border-radius:1.5mm;padding:.6mm 2.5mm}
+.aviso{margin-top:2mm;background:var(--amar);border:1px solid #f0c14b;border-radius:1.5mm;padding:1.5mm 3mm;font-weight:800;font-size:11pt;color:#7a4a00}
+.h-info>.box:last-child{flex:1;display:flex;flex-direction:column;justify-content:center}
+.h-info>.box:last-child .t{position:absolute;top:2.5mm;left:4mm}
+.h-info>.box:last-child .v{font-size:19pt;margin-top:4mm}
+.h-info>.box:last-child .s{font-size:12.5pt}
+.box.cl .s{font-size:12pt;line-height:1.5}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+.qrs{display:grid;grid-template-columns:1fr 1fr;gap:3mm;align-content:start}
+.qr{border:1px solid #d5dce5;border-radius:2.5mm;padding:2.5mm;text-align:center}
+.qr svg{width:36mm;height:36mm;display:block;margin:0 auto}
+.qr .l{font-size:9pt;font-weight:800;color:var(--azul);margin-top:1.5mm}
+.qr.vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#aaa;font-size:8.5pt;min-height:44mm;border-style:dashed}
+.qrnote{grid-column:1/-1;text-align:center;font-size:8pt;color:#777;margin-top:-1mm}
+.h-low{display:grid;grid-template-columns:1.35fr 1fr;gap:5mm;margin-top:4mm;flex:1;min-height:0}
+.h-low .box{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.llevar{width:100%;border-collapse:collapse;font-size:11pt;margin-top:1.5mm}
+.llevar td{border-bottom:1px solid #e4e8ee;padding:1.6mm 1.5mm;vertical-align:top}
+.llevar tr:nth-child(even) td{background:#f7f9fb}
+.llevar td.ck{width:7mm}.llevar td.ck span{display:inline-block;width:4mm;height:4mm;border:1.6px solid #333;border-radius:.8mm;margin-top:.3mm}
+.llevar td.c{width:12mm;text-align:center;font-weight:800}
+.obs{font-size:10.5pt;white-space:pre-line;line-height:1.4;margin-top:1.5mm;overflow:hidden}
+.h-low.sinobs{grid-template-columns:1fr}
+.lista{display:grid;grid-template-columns:1fr;column-gap:6mm;margin-top:1.5mm;font-size:11.5pt}
+.lista.c2{grid-template-columns:1fr 1fr;font-size:10.5pt}
+.lista.c3{grid-template-columns:1fr 1fr 1fr;font-size:9.5pt}
+.li{display:flex;gap:2.5mm;align-items:flex-start;border-bottom:1px solid #e4e8ee;padding:1.5mm 1mm}
+.li span{flex:none;width:4mm;height:4mm;border:1.6px solid #333;border-radius:.8mm;margin-top:.4mm}
+.li b{flex:none;min-width:7mm;text-align:center}
+.qr.gg{border-color:#f0c14b;background:#fffbea}
+.qr.gg .l{color:#7a4a00}
+.ajustes summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--gris)}
+.pegar{margin-top:6px;display:none}
+.pegar.on{display:block}
+
+@media print{
+  @page{size:A4 landscape;margin:6mm}
+  body{background:#fff}
+  .top,.col-form,.prev-head{display:none!important}
+  .wrap{display:block;padding:0}
+  .col-prev{position:static}
+  #prevBox{box-shadow:none;border-radius:0;height:auto!important;overflow:visible}
+  #prevBox .hoja{position:static;transform:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
 </head>
 <body>
+<!-- iconos -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12l-4 4H4z"/><path d="M8 9h8M8 13h5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></symbol>
+</svg>
 
-<div class="app no-print">
-  <header class="app-header">
-    <h1>Hoja de Entrega con QR</h1>
-    <p class="subtitle">Cargá los datos de Cliente, Ubicación y Máquina (texto o PDF). Al subir un PDF se extraen los datos solos; revisalos y corregí lo que haga falta antes de generar la hoja.</p>
-  </header>
-
-  <main class="grid">
-
-    <!-- CLIENTE -->
-    <section class="card" id="section-cliente">
-      <h2>1. Cliente</h2>
-      <div class="input-row">
-        <textarea id="cliente-texto" rows="5" placeholder="Pegá acá el texto con los datos del cliente (nombre, teléfono, mail)..."></textarea>
-        <div class="file-row">
-          <label class="file-btn">
-            Cargar PDF
-            <input type="file" id="cliente-pdf" accept="application/pdf">
-          </label>
-          <span class="file-name" id="cliente-pdf-name"></span>
-        </div>
-        <button class="extract-btn" data-target="cliente">Extraer datos automáticamente</button>
-      </div>
-      <div class="fields">
-        <label>Nombre
-          <input type="text" id="cliente-nombre" placeholder="Nombre y apellido / razón social">
-        </label>
-        <label>Teléfono
-          <input type="text" id="cliente-telefono" placeholder="+54 9 11 1234-5678">
-        </label>
-        <label>Email
-          <input type="email" id="cliente-email" placeholder="cliente@mail.com">
-        </label>
-      </div>
-    </section>
-
-    <!-- UBICACION -->
-    <section class="card" id="section-ubicacion">
-      <h2>2. Ubicación de entrega</h2>
-      <div class="input-row">
-        <textarea id="ubicacion-texto" rows="5" placeholder="Pegá acá el texto con la dirección de entrega (o un link de Google Maps)..."></textarea>
-        <div class="file-row">
-          <label class="file-btn">
-            Cargar PDF
-            <input type="file" id="ubicacion-pdf" accept="application/pdf">
-          </label>
-          <span class="file-name" id="ubicacion-pdf-name"></span>
-        </div>
-        <button class="extract-btn" data-target="ubicacion">Extraer datos automáticamente</button>
-      </div>
-      <div class="fields">
-        <label>Dirección escrita
-          <input type="text" id="ubicacion-direccion" placeholder="Calle 123, Localidad, Provincia">
-        </label>
-        <label>Link de Google Maps (opcional)
-          <input type="text" id="ubicacion-maps-link" placeholder="Si pegás un link de Maps se usa directo, si no se arma con la dirección">
-        </label>
-      </div>
-    </section>
-
-    <!-- MAQUINA -->
-    <section class="card" id="section-maquina">
-      <h2>3. Máquina a entregar</h2>
-      <div class="input-row">
-        <textarea id="maquina-texto" rows="5" placeholder="Pegá acá el texto con los datos de la máquina (n° de serie, características, observaciones)..."></textarea>
-        <div class="file-row">
-          <label class="file-btn">
-            Cargar PDF
-            <input type="file" id="maquina-pdf" accept="application/pdf">
-          </label>
-          <span class="file-name" id="maquina-pdf-name"></span>
-        </div>
-        <button class="extract-btn" data-target="maquina">Extraer datos automáticamente</button>
-      </div>
-      <div class="fields">
-        <label>Número de serie
-          <input type="text" id="maquina-serie" placeholder="N° de serie">
-        </label>
-        <label>Modelo / Características
-          <textarea id="maquina-caracteristicas" rows="3" placeholder="Modelo, motor, chasis, capacidad, altura, etc."></textarea>
-        </label>
-        <label>Observaciones especiales (fecha de entrega, requerimientos)
-          <textarea id="maquina-observaciones" rows="2" placeholder="Ej: Entregar antes del 20/08, agregar funda protectora, avisar 1 hora antes..."></textarea>
-        </label>
-      </div>
-    </section>
-
-  </main>
-
-  <div class="config-row">
-    <label>Código de país (WhatsApp)
-      <input type="text" id="config-codigo-pais" value="54" size="4">
-    </label>
-    <label class="checkbox-label">
-      <input type="checkbox" id="config-celular-ar" checked>
-      Es celular argentino (agrega el 9 después del código de país)
-    </label>
+<div class="top">
+  <h1>Hoja de Entrega</h1>
+  <div class="pasos">
+    <div class="paso on" id="p1"><i>1</i>Cargar nota de pedido</div>
+    <div class="paso" id="p2"><i>2</i>Revisar y completar</div>
+    <div class="paso" id="p3"><i>3</i>Imprimir</div>
   </div>
-
-  <div class="generate-row">
-    <button id="generar-btn">Generar hoja de entrega</button>
-  </div>
+  <button class="btn ghost sm" id="limpiar" type="button">Nueva hoja</button>
+  <button class="btn pri" id="imprimir" type="button">🖨 Imprimir / PDF</button>
 </div>
 
-<!-- HOJA IMPRIMIBLE -->
-<div class="print-sheet" id="print-sheet" style="display:none;">
-  <div class="print-toolbar no-print">
-    <button id="imprimir-btn">Imprimir / Guardar PDF</button>
-    <button id="volver-btn">Volver a editar</button>
-  </div>
-
-  <div class="sheet-page">
-    <div class="sheet-header">
-      <h2>Hoja de Entrega</h2>
-      <span id="sheet-fecha"></span>
+<div class="wrap">
+  <div class="col-form">
+    <div class="drop" id="drop">
+      <div class="ic"><svg width="22" height="22" style="color:var(--azul)"><use href="#i-doc"/></svg></div>
+      <div><b id="dropT">Arrastrá la Nota de Pedido (PDF) o hacé clic</b><small id="dropS">Se completan los datos solos; después podés editar todo.</small></div>
+      <input type="file" id="file" accept="application/pdf" hidden>
     </div>
+    <div id="estado"></div>
 
-    <div class="sheet-body">
-      <div class="sheet-lines">
-        <div class="sheet-line">
-          <span class="sheet-label">MÁQUINA</span>
-          <span class="sheet-value" id="sheet-maquina"></span>
-        </div>
-        <div class="sheet-line">
-          <span class="sheet-label">CLIENTE</span>
-          <span class="sheet-value" id="sheet-cliente"></span>
-        </div>
-        <div class="sheet-line">
-          <span class="sheet-label">DIRECCIÓN DE ENTREGA</span>
-          <span class="sheet-value" id="sheet-direccion"></span>
+    <div class="card">
+      <h2><svg><use href="#i-user"/></svg>Cliente</h2>
+      <div class="g g21">
+        <div class="f"><label>Razón social / nombre</label><input id="razonSocial"></div>
+        <div class="f"><label>CUIT</label><input id="cuit" placeholder="30-00000000-0"></div>
+      </div>
+      <div class="g g2" style="margin-top:6px">
+        <div class="f"><label>Teléfono del cliente</label><input id="telefono"></div>
+        <div class="f"><label>Email</label><input id="email"></div>
+      </div>
+      <div class="sub">
+        <div class="tt">Quién recibe en destino <label class="sw"><input type="checkbox" id="mismo"> es el mismo cliente</label></div>
+        <div id="recibeCampos">
+          <div class="crow hd"><label>Nombre del contacto</label><label>Teléfono</label><span></span></div>
+          <div id="contactos"></div>
+          <button type="button" class="btn sec sm" id="addCont" style="margin-top:4px">+ Otro contacto</button>
+          <div style="font-size:11px;color:var(--gris);margin-top:4px">Los QR de WhatsApp y Llamar usan el <b>primer</b> contacto. Los demás salen impresos con su teléfono.</div>
         </div>
       </div>
+    </div>
 
-      <div class="sheet-qrs">
-        <div class="qr-box">
-          <div class="qr-canvas" id="qr-maps"></div>
-          <span class="qr-label">Ubicación (Mapa)</span>
+    <div class="card">
+      <h2><svg><use href="#i-pin"/></svg>Entrega</h2>
+      <div class="f"><label>Dirección de entrega — copiala de Google Maps y pegala acá, completa</label><textarea id="direccion" rows="2" style="min-height:44px" placeholder="Ej: Gral. Manuel Savio 4960, X5000 Córdoba&#10;o un Plus Code: M4RG+PF, Loma Verde, Buenos Aires"></textarea></div>
+      <div class="f" style="margin-top:6px"><label>Link de Google Maps (para el QR)</label><input id="maps" placeholder="https://maps.app.goo.gl/...  o  -31.4605, -64.1336"><div id="mapsNota" style="font-size:11px;margin-top:3px;color:var(--gris)"></div></div>
+      <div class="g g3" style="margin-top:6px">
+        <div class="f"><label>Fecha acordada de entrega</label><input type="date" id="fechaEntrega"><div id="fechaNota" style="font-size:10.5px;color:var(--gris);margin-top:2px"></div></div>
+        <div class="f"><label>Horario</label><input id="horario" placeholder="8 a 16 h"></div>
+        <div class="f"><label>Transporte</label><input id="transporte"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><svg><use href="#i-box"/></svg>Equipo</h2>
+      <div class="f"><label>Modelo / características</label><textarea id="modelo" rows="2"></textarea></div>
+      <div class="g g2" style="margin-top:6px">
+        <div class="f"><label>N° de serie (separadas por coma)</label><input id="serie"></div>
+        <div class="f"><label>Aviso destacado</label><input id="aviso" placeholder="Ej: entregar todo en ARBA03"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><svg><use href="#i-list"/></svg>Qué hay que llevar</h2>
+      <div id="items"></div>
+      <div class="chips" id="chips"><button type="button" id="addItem" style="background:var(--celeste);font-weight:700">+ Ítem libre</button><button type="button" id="btnPegar" style="background:var(--celeste);font-weight:700">📋 Cargar varios</button></div>
+      <div class="sug">
+        <div class="sug-top"><b>Sugerencias</b><div class="seg" id="tipo"><button type="button" data-t="auto" class="on">Autoelevador</button><button type="button" data-t="otro">Otro equipo</button></div></div>
+        <div id="grupos"></div>
+      </div>
+      <div class="pegar" id="pegar">
+        <textarea id="pegarTxt" rows="4" placeholder="Uno por renglón. Podés poner la cantidad adelante:&#10;2 Cargador&#10;1 Juego de llaves&#10;Manual de uso"></textarea>
+        <div style="display:flex;gap:6px;margin-top:5px"><button class="btn sec sm" type="button" id="pegarOk">Agregar a la lista</button><button class="btn sm" type="button" id="pegarNo" style="background:none;color:var(--gris)">Cancelar</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><svg><use href="#i-note"/></svg>Observaciones</h2>
+      <textarea id="obs" rows="4" placeholder="Se completa con el COMENTARIO de la nota de pedido"></textarea>
+      <div style="font-size:11px;color:var(--gris);margin-top:3px">Si queda vacío, el recuadro no se imprime.</div>
+      <div class="g g2" style="margin-top:6px">
+        <div class="f"><label>N° Nota de Pedido</label><input id="np"></div>
+        <div class="f"><label>Vendedor</label><input id="vendedor"></div>
+      </div>
+      <details class="raw"><summary>Ver texto leído del PDF</summary><pre id="raw"></pre></details>
+    </div>
+
+    <div class="card">
+      <details class="ajustes"><summary>⚙ Ajustes (calificación de Google, WhatsApp)</summary>
+        <div class="f" style="margin-top:6px"><label>Link para calificar a Grupo Pomiglio en Google</label><input id="review"></div>
+        <div class="g g2" style="margin-top:6px">
+          <div class="f"><label>Cód. país WhatsApp</label><input id="pais" value="54"></div>
+          <div class="f"><label>&nbsp;</label><label class="sw"><input type="checkbox" id="add9" checked> Celulares argentinos (agrega el 9)</label></div>
         </div>
-        <div class="qr-box">
-          <div class="qr-canvas" id="qr-whatsapp"></div>
-          <span class="qr-label">WhatsApp</span>
+      </details>
+    </div>
+  </div>
+
+  <div class="col-prev">
+    <div class="prev-head"><span>Vista previa — así se imprime</span><span id="prevInfo"></span></div>
+    <div id="prevBox">
+      <div class="hoja" id="hoja">
+        <div class="h-head">
+          <div style="min-width:0"><div class="k">HOJA DE ENTREGA</div><div class="cli" id="hCli"></div></div>
+          <div class="der" id="hPills"></div>
         </div>
-        <div class="qr-box">
-          <div class="qr-canvas" id="qr-cliente"></div>
-          <span class="qr-label">Datos del cliente</span>
+        <div class="h-main">
+          <div class="h-info" id="hInfo"></div>
+          <div class="qrs" id="hQrs"></div>
         </div>
-        <div class="qr-box">
-          <div class="qr-canvas" id="qr-tel"></div>
-          <span class="qr-label">Llamar (teléfono)</span>
+        <div class="h-low">
+          <div class="box"><div class="t"><svg><use href="#i-list"/></svg>Qué hay que llevar</div><div class="lista" id="hItems"></div></div>
+          <div class="box" id="hObsBox"><div class="t"><svg><use href="#i-note"/></svg>Observaciones</div><div class="obs" id="hObs"></div></div>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="app.js"></script>
+<script>
+// Shared parser: used in node test and pasted into the page
+function npLinesFromItems(items) {
+  const rows = [];
+  items.filter(i => i.str && i.str.trim()).forEach(i => {
+    const x = i.transform[4], y = i.transform[5], w = i.width || 0;
+    let r = rows.find(r => Math.abs(r.y - y) < 3);
+    if (!r) { r = { y, items: [] }; rows.push(r); }
+    r.items.push({ x, w, s: i.str });
+  });
+  rows.sort((a, b) => b.y - a.y);
+  return rows.map(r => {
+    r.items.sort((a, b) => a.x - b.x);
+    let out = '', end = null;
+    r.items.forEach(it => {
+      if (end !== null) out += (it.x - end > 12) ? '  |  ' : (it.x - end > 1.5 ? ' ' : '');
+      out += it.s; end = it.x + it.w;
+    });
+    return { y: r.y, x: r.items[0].x, text: out.replace(/\s+/g, ' ').trim() };
+  });
+}
+
+function npKV(lines) {
+  // returns list of [label, value] from "Label: | value" or "Label: value" tokens
+  const out = [];
+  lines.forEach(t => {
+    const toks = t.split('|').map(s => s.trim()).filter(Boolean);
+    for (let i = 0; i < toks.length; i++) {
+      const m = toks[i].match(/^([A-Za-zÁÉÍÓÚáéíóúñÑ.\s]{1,22}?)\s*:\s*(.*)$/);
+      if (!m) continue;
+      let val = m[2].trim();
+      if (!val && i + 1 < toks.length && !/^[A-Za-zÁÉÍÓÚáéíóúñÑ.\s]{1,22}:/.test(toks[i + 1])) { val = toks[i + 1]; i++; }
+      out.push([m[1].trim().toLowerCase(), val]);
+    }
+  });
+  return out;
+}
+
+function parseNotaPedido(lines) {
+  const L = lines.map(l => l.text);
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const ci = L.findIndex(t => /DATOS CLIENTE/i.test(t));
+  const di = L.findIndex(t => /^DETALLE/i.test(t));
+  const head = npKV(L.slice(0, ci >= 0 ? ci : 12));
+  const cli = npKV(ci >= 0 ? L.slice(ci + 1, di > ci ? di : ci + 10) : []);
+  const get = (kv, ...keys) => { const ks = keys.map(norm); const f = kv.find(([k]) => ks.includes(norm(k))); return f ? f[1] : ''; };
+  const d = {};
+  const np = L.join('\n').match(/NP\s*\|?\s*([0-9]{4}-[0-9]{8})/i);
+  d.np = np ? np[1] : '';
+  d.vendedor = get(head, 'Vendedor');
+  d.fechaIngreso = get(head, 'Fecha Ingreso');
+  d.fechaEntrega = get(head, 'Fecha Entrega');
+  d.operacion = get(head, 'Operacion');
+  d.transporte = get(head, 'Transporte');
+  d.razonSocial = get(cli, 'R. Social', 'Razon Social');
+  d.direccion = get(cli, 'Direccion');
+  d.barrio = get(cli, 'Barrio');
+  d.provincia = get(cli, 'Provincia');
+  d.localidad = get(cli, 'Loc.', 'Localidad');
+  d.cp = get(cli, 'C.P.');
+  d.telefono = get(cli, 'Telefono', 'Telefono');
+  d.cuit = get(cli, 'C.U.I.T.', 'CUIT');
+  if (/^-?$/.test(d.telefono)) d.telefono = '';
+
+  d.items = [];
+  const hi = L.findIndex(t => /C[oó]digo.*Descripci[oó]n/i.test(t));
+  const ti = L.findIndex((t, i) => i > hi && /^Total:/i.test(t));
+  if (hi >= 0) {
+    L.slice(hi + 1, ti > hi ? ti : hi + 40).forEach(t => {
+      const m = t.match(/^(.+?)\s*\|\s*(.+?)\s*\|\s*(\d+(?:[.,]\d+)?)\s*\|/);
+      if (m) d.items.push({ codigo: m[1], descripcion: m[2], cantidad: m[3].replace(',', '.').replace(/\.0+$/, '') });
+      else if (d.items.length && !/U\$S|\$|\|/.test(t)) d.items[d.items.length - 1].descripcion += ' ' + t;
+    });
+  }
+
+  const k = L.findIndex(t => /^COMENTARIO/i.test(t));
+  d.comentario = k >= 0 ? L.slice(k + 1)
+      .filter(t => !/^(Anticipo|Forma de pago|Total)\s*:/i.test(t))
+      .map(t => t.replace(/\s*\|\s*/g, '  ')).join('\n').trim() : '';
+  return d;
+}
+
+// Pull structured hints out of free text (comentario + descripciones de ítems)
+function parseComentario(txt) {
+  const r = {};
+  const g = (re) => { const m = txt.match(re); return m ? m[1].trim() : ''; };
+  // números de serie: "N° serie: X", "Serie X", "S/N X", "Chasis X", "N° 88BE00428 , 89BF01524"
+  const series = [];
+  const reSerie = /(?:n[°º.]?\s*(?:de\s*)?serie|serie|s\/n|nro\.?\s*de\s*serie|chasis|n[°º])\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/]*(?:\s*(?:,|\/|;|\by\b|-)\s*[A-Z0-9][A-Z0-9\-\/]*)*)/gi;
+  let m;
+  while ((m = reSerie.exec(txt))) {
+    m[1].split(/\s*(?:,|;|\by\b|\s-\s)\s*/i).forEach(t => {
+      t = t.trim().replace(/[.\-]+$/, '');
+      if (/\d/.test(t) && t.length >= 4 && !/^\d{4}-\d{8}$/.test(t) && !series.includes(t)) series.push(t);
+    });
+  }
+  r.serie = series.join(', ');
+  r.maps = g(/(https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps)[^\s]*)/i);
+  r.contacto = g(/(?:contacto(?:\s*secundario)?|recibe|entregar a|atiende|persona de contacto)\s*:?\s*([A-Za-zÁÉÍÓÚáéíóúÑñ .]+?)(?=\s*[-–,(]?\s*(?:tel|cel|whats|\+?\d)|\n|$)/i);
+  r.telContacto = g(/(?:tel(?:[eé]fono)?|cel(?:ular)?|whats?app|contacto[^\n\d]*)\s*[:.]?\s*(\+?\d[\d\s\-]{7,}\d)/i);
+  // todos los contactos con teléfono (uno por renglón; puede haber varios teléfonos en un renglón)
+  r.contactos = [];
+  const reTel = /\+?\d[\d\s\-().]{7,}\d/g;
+  txt.split('\n').forEach(l => {
+    if (/serie|s\/n|chasis|cuit|\d{2}-\d{8}-\d/i.test(l)) return;
+    const tels = (l.match(reTel) || []).map(t => t.trim()).filter(t => t.replace(/\D/g, '').length >= 8);
+    if (!tels.length) return;
+    let nombre = l.slice(0, l.search(reTel))
+      .replace(/(^|\s)(persona de contacto|contacto(\s*(secundario|principal|alternativo|\d))?|recibe|atiende|entregar a|tel[eé]fono|tel\.?|cel(ular)?|whats?app|n[uú]mero|y|o)(?=[\s:.\-]|$)\s*[:.\-]?/gi, ' ')
+      .replace(/[:\-–(),\/]+/g, ' ').replace(/\s+/g, ' ').trim();
+    tels.forEach(t => { if (!r.contactos.some(c => c.tel.replace(/\D/g, '') === t.replace(/\D/g, ''))) r.contactos.push({ nombre, tel: t }); });
+  });
+  if (!r.contactos.length && r.contacto) r.contactos.push({ nombre: r.contacto, tel: '' });
+  r.email = g(/([\w.+-]+@[\w-]+\.[\w.]+)/);
+  r.dirEntrega = g(/(?:direcci[oó]n de entrega|lugar de entrega|entregar en|entrega en|domicilio de entrega)\s*:?\s*([^\n]+)/i);
+  r.horario = g(/(?:horario(?:\s*de\s*entrega)?)\s*:?\s*([^\n]+)/i);
+  // líneas con viñeta o cantidad ("- Cargador", "2 x Llaves", "• Manual") => cosas para llevar
+  r.llevar = [];
+  txt.split('\n').forEach(l => {
+    const b = l.match(/^\s*(?:[-•*·]\s*)(?:(\d+)\s*(?:x|u\.?|unid\.?)?\s+)?(.+)$/i) || l.match(/^\s*(\d+)\s*(?:x|u\.?|unid\.?)\s+(.+)$/i);
+    if (b) r.llevar.push({ cant: b[1] || '1', desc: b[2].trim() });
+  });
+  return r;
+}
+
+if (typeof module !== 'undefined') module.exports = { npLinesFromItems, parseNotaPedido, parseComentario };
+
+</script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $ = id => document.getElementById(id);
+const CAMPOS = ['np','fechaEntrega','vendedor','transporte','horario','razonSocial','cuit','telefono','email','direccion','maps','modelo','serie','aviso','obs'];
+const EXTRAS = ['Cargador','Llaves','Manual / garantía','Remito','Factura','Horquillas','Batería','Accesorios'];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const v = id => $(id).value.trim();
+let fechaOriginal = '';
+// dd/mm/aaaa -> aaaa-mm-dd (para el selector de fecha)
+const aISO = f => { const m = (f || '').match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); return m ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const fechaLinda = iso => { if (!iso) return ''; const [a, m, d] = iso.split('-'); return `${DIAS[new Date(+a, +m - 1, +d).getDay()]} ${d}/${m}/${a}`; };
+const REVIEW_DEFAULT = 'https://search.google.com/local/writereview?placeid=ChIJC10xcca8MpQRIR-lVjHH9VE';
+try { $('review').value = localStorage.getItem('reviewLink') || REVIEW_DEFAULT; } catch (e) { $('review').value = REVIEW_DEFAULT; }
+$('review').addEventListener('change', () => { try { localStorage.setItem('reviewLink', v('review')); } catch (e) {} });
+
+// ---------- ítems ----------
+function addItemRow(cant = '1', desc = '', foco = false) {
+  const d = document.createElement('div'); d.className = 'items-row';
+  d.innerHTML = `<div class="qty"><button type="button" class="mn" title="Restar">−</button><input class="iq" value="${esc(cant)}" title="Cantidad"><button type="button" class="mas" title="Sumar">+</button></div><input class="id" value="${esc(desc)}" placeholder="Descripción"><button class="del" type="button" title="Quitar">×</button>`;
+  const q = d.querySelector('.iq');
+  d.querySelector('.mn').onclick = () => { const n = (parseInt(q.value) || 1) - 1; if (n < 1) { d.remove(); marcarSug(); } else q.value = n; render(); };
+  d.querySelector('.mas').onclick = () => { q.value = (parseInt(q.value) || 0) + 1; render(); };
+  d.querySelector('.del').onclick = () => { d.remove(); marcarSug(); render(); };
+  $('items').appendChild(d);
+  if (foco) d.querySelector('.id').focus();
+  render();
+  return d;
+}
+
+// ---------- sugerencias (accesorios) ----------
+// solo: true = se elige una sola opción del grupo (reemplaza la anterior)
+const SUG = [
+  { g: 'Batería', solo: true, tipos: ['auto'], ops: ['150 Ah', '230 Ah', '304 Ah', '460 Ah'], txt: o => 'Batería ' + o },
+  { g: 'Cargador', tipos: ['auto', 'otro'], ops: ['Monofásico', 'Trifásico'], txt: o => 'Cargador ' + o.toLowerCase() },
+  { g: 'Uñas', solo: true, tipos: ['auto'], ops: ['1,10 m', '1,22 m', '1,50 m', '1,80 m'], txt: o => 'Juego de uñas ' + o },
+  { g: 'Luces', tipos: ['auto'], ops: ['Perimetrales', 'Luz azul'], txt: o => o === 'Luz azul' ? 'Luz azul' : 'Luces perimetrales' },
+  { g: 'Ruedas', solo: true, tipos: ['auto'], ops: ['Macizas', 'Neumáticas', 'Non marking', 'Duales macizas', 'Duales neumáticas'], txt: o => 'Ruedas ' + o.toLowerCase() },
+  { g: 'Cabina', solo: true, tipos: ['auto'], ops: ['Cabinado', 'Semicabinado'], txt: o => o },
+  { g: 'Equipamiento', tipos: ['auto'], ops: ['Sistema ADAS', 'Aire acondicionado'], txt: o => o === 'Sistema ADAS' ? 'Sistema ADAS (eléctrico)' : 'Con aire acondicionado' },
+  { g: 'Manual', tipos: ['auto', 'otro'], ops: ['Con manual'], txt: () => 'Manual de uso' },
+  { g: 'Merchandising', tipos: ['auto', 'otro'], ops: ['Sí, entregar'], txt: () => 'Merchandising' },
+  { g: 'Otros', tipos: ['auto', 'otro'], ops: ['Llaves', 'Remito', 'Factura'], txt: o => o },
+];
+let tipoEq = 'auto';
+function filaSug(key) { return [...$('items').children].find(r => r.dataset.key === key); }
+function dibujarSug() {
+  $('grupos').innerHTML = '';
+  SUG.filter(G => G.tipos.includes(tipoEq)).forEach((G, gi) => {
+    const row = document.createElement('div'); row.className = 'grp';
+    row.innerHTML = `<span>${G.g}</span><div class="ops"></div>`;
+    G.ops.forEach(o => {
+      const key = G.g + '|' + o;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.textContent = o; b.dataset.key = key;
+      b.onclick = () => {
+        const ya = filaSug(key);
+        if (ya) { ya.remove(); }
+        else {
+          if (G.solo) G.ops.forEach(x => { const f = filaSug(G.g + '|' + x); if (f) f.remove(); });
+          const f = addItemRow('1', G.txt(o)); f.dataset.key = key; f.classList.add('sg');
+        }
+        marcarSug(); render();
+      };
+      row.querySelector('.ops').appendChild(b);
+    });
+    $('grupos').appendChild(row);
+  });
+  marcarSug();
+}
+function marcarSug() { document.querySelectorAll('#grupos .op').forEach(b => b.classList.toggle('on', !!filaSug(b.dataset.key))); }
+function setTipo(t) { tipoEq = t; document.querySelectorAll('#tipo button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); dibujarSug(); }
+document.querySelectorAll('#tipo button').forEach(b => b.onclick = () => setTipo(b.dataset.t));
+dibujarSug();
+const getItems = () => [...$('items').children].map(r => ({ cant: r.querySelector('.iq').value.trim(), desc: r.querySelector('.id').value.trim() })).filter(i => i.desc);
+$('addItem').onclick = () => addItemRow('1', '', true);
+function agregarTexto(txt) {
+  txt.split(/\r?\n/).map(l => l.replace(/^\s*[-•*·]\s*/, '').trim()).filter(Boolean).forEach(l => {
+    const m = l.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|u\.?|unid\.?|-)?\s+(.+)$/i);
+    addItemRow(m ? m[1] : '1', m ? m[2] : l);
+  });
+  // quitar filas vacías
+  [...$('items').children].forEach(r => { if (!r.querySelector('.id').value.trim()) r.remove(); });
+  render();
+}
+$('btnPegar').onclick = () => { $('pegar').classList.add('on'); $('pegarTxt').focus(); };
+$('pegarNo').onclick = () => { $('pegar').classList.remove('on'); $('pegarTxt').value = ''; };
+$('pegarOk').onclick = () => { agregarTexto($('pegarTxt').value); $('pegarTxt').value = ''; $('pegar').classList.remove('on'); };
+// pegar varias líneas dentro de una descripción => varias filas
+$('items').addEventListener('paste', e => {
+  if (!e.target.classList.contains('id')) return;
+  const t = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/\n/.test(t.trim())) return;
+  e.preventDefault(); agregarTexto(t);
+});
+// Enter en una descripción => nueva fila
+$('items').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('id')) { e.preventDefault(); addItemRow('1', '', true); } });
+
+// ---------- recibe el mismo cliente ----------
+function addContacto(nombre = '', tel = '', foco = false) {
+  const d = document.createElement('div'); d.className = 'crow';
+  d.innerHTML = `<input class="cn" value="${esc(nombre)}" placeholder="Ej: Lucio Laboranti"><input class="ct" value="${esc(tel)}" placeholder="Ej: 351 869-0656"><button class="del" type="button" title="Quitar">×</button>`;
+  if (nombre) d.querySelector('.cn').classList.add('filled');
+  if (tel) d.querySelector('.ct').classList.add('filled');
+  d.querySelector('.del').onclick = () => { d.remove(); if (!$('contactos').children.length) addContacto(); render(); };
+  $('contactos').appendChild(d);
+  if (foco) d.querySelector('.cn').focus();
+  return d;
+}
+const getContactos = () => [...$('contactos').children].map(r => ({ nombre: r.querySelector('.cn').value.trim(), tel: r.querySelector('.ct').value.trim() })).filter(c => c.nombre || c.tel);
+$('addCont').onclick = () => { addContacto('', '', true); render(); };
+$('mismo').onchange = () => { $('recibeCampos').style.display = $('mismo').checked ? 'none' : ''; render(); };
+
+// ---------- carga del PDF ----------
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => e.target.files[0] && leerPDF(e.target.files[0]);
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) leerPDF(f); });
+function estado(msg, cls = '') { $('estado').textContent = msg; $('estado').className = cls; }
+function paso(n) { [1,2,3].forEach(i => { $('p'+i).className = 'paso' + (i < n ? ' done' : i === n ? ' on' : ''); }); }
+
+async function leerPDF(file) {
+  try {
+    $('dropT').textContent = 'Leyendo ' + file.name + '…';
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    let lines = [];
+    for (let p = 1; p <= doc.numPages; p++) lines = lines.concat(npLinesFromItems((await (await doc.getPage(p)).getTextContent()).items));
+    $('raw').textContent = lines.map(l => l.text).join('\n');
+    const d = parseNotaPedido(lines);
+    completar(d, parseComentario(d.comentario || ''));
+    drop.classList.add('cargado');
+    $('dropT').textContent = '✔ ' + file.name;
+    $('dropS').textContent = `NP ${d.np || '—'} · ${document.querySelectorAll('.filled').length} campos completados (en celeste). Clic para cargar otra.`;
+    estado(''); paso(2);
+  } catch (err) {
+    console.error(err);
+    $('dropT').textContent = 'Arrastrá la Nota de Pedido (PDF) o hacé clic';
+    estado('No se pudo leer el PDF: ' + err.message, 'err');
+  }
+}
+function setVal(id, val) { if (!val) return; $(id).value = val; $(id).classList.add('filled'); }
+function vaciar() { fechaOriginal = ''; $('mapsNota').textContent = ''; CAMPOS.forEach(id => { $(id).value = ''; $(id).classList.remove('filled'); }); $('items').innerHTML = ''; $('contactos').innerHTML = ''; addContacto(); $('mismo').checked = false; $('recibeCampos').style.display = ''; }
+
+function completar(d, c) {
+  vaciar();
+  const com = (d.comentario || '').split('\n').map(s => s.trim()).filter(Boolean);
+  setVal('np', d.np); fechaOriginal = aISO(d.fechaEntrega); setVal('fechaEntrega', fechaOriginal); setVal('vendedor', d.vendedor); setVal('transporte', d.transporte);
+  setVal('horario', c.horario);
+  setVal('razonSocial', d.razonSocial); setVal('cuit', d.cuit); setVal('telefono', d.telefono);
+  setVal('email', c.email);
+  if (c.contactos.length) { $('contactos').innerHTML = ''; c.contactos.forEach(x => addContacto(x.nombre, x.tel)); }
+  if (!c.contactos.length) { $('mismo').checked = true; $('recibeCampos').style.display = 'none'; }
+  setVal('direccion', c.dirEntrega || [d.direccion, [d.localidad, d.cp && '(' + d.cp + ')'].filter(Boolean).join(' '), d.provincia].filter(Boolean).join(', '));
+  setVal('maps', c.maps); setVal('serie', c.serie);
+  const gen = /PREVENTA|GENERAL DE ARTICULOS/i;
+  const reales = d.items.filter(it => !gen.test(it.codigo + ' ' + it.descripcion));
+  // Equipo: descripción de los ítems reales; si son genéricos (preventa), la 1ª línea del comentario
+  const modelo = reales.length ? reales.map(i => (Number(i.cantidad) > 1 ? i.cantidad + ' x ' : '') + i.descripcion).join('\n') : (com[0] || '');
+  setVal('modelo', modelo);
+  setVal('obs', d.comentario);
+  d.items.forEach(it => addItemRow(it.cantidad || '1', gen.test(it.codigo + ' ' + it.descripcion) && com[0] ? com[0] : it.descripcion));
+  if (!d.items.length && com[0]) addItemRow('1', com[0]);
+  (c.llevar || []).forEach(x => addItemRow(x.cant, x.desc));
+  setTipo(/autoelevador|apilador|reach|contrapesad|montacarga/i.test(modelo + ' ' + d.comentario) ? 'auto' : 'otro');
+  render();
+}
+
+// ---------- teléfonos / QR ----------
+const dig = s => (s || '').replace(/\D/g, '');
+function intl(tel) {
+  let n = dig((tel || '').split(/[\/,;]| y | o /i)[0]);
+  if (!n) return '';
+  const pais = dig(v('pais')) || '54';
+  if (n.startsWith(pais) && n.length > 10) n = n.slice(pais.length);
+  n = n.replace(/^0/, '');
+  if (pais === '54' && n.startsWith('9') && n.length === 11) n = n.slice(1);
+  return pais + (pais === '54' && $('add9').checked ? '9' : '') + n;
+}
+const recibeOtro = () => !$('mismo').checked && getContactos().length > 0;
+const contPrincipal = () => recibeOtro() ? getContactos().find(c => c.tel) : null;
+const telQR = () => { const c = contPrincipal(); return intl(c ? c.tel : v('telefono')); };
+function linkMaps() {
+  if (v('maps')) return v('maps');
+  const q = v('direccion').replace(/\n+/g, ', ');
+  return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
+}
+function vcard() {
+  const tc = intl(v('telefono')), tr = contPrincipal() ? intl(contPrincipal().tel) : '';
+  return ['BEGIN:VCARD','VERSION:3.0',
+    'FN:' + ((contPrincipal() && contPrincipal().nombre) || v('razonSocial') || 'Cliente'),
+    v('razonSocial') && 'ORG:' + v('razonSocial'),
+    tr && 'TEL;TYPE=CELL:+' + tr, tc && 'TEL;TYPE=WORK:+' + tc,
+    v('email') && 'EMAIL:' + v('email'),
+    'ADR;TYPE=WORK:;;' + [v('direccion').replace(/\n+/g, ' '), '', ''].join(';') + ';;AR',
+    'NOTE:' + [v('np') && 'NP ' + v('np'), v('cuit') && 'CUIT ' + v('cuit'), v('modelo'), v('serie') && 'Serie ' + v('serie')].filter(Boolean).join(' - ').replace(/\n/g, ' '),
+    'END:VCARD'].filter(Boolean).join('\n');
+}
+function qrSVG(t) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'M'); q.addData(t, 'Byte'); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+const cajaQR = (t, l) => t ? `<div class="qr">${qrSVG(t)}<div class="l">${l}</div></div>` : `<div class="qr vacio"><b>${l}</b>falta completar</div>`;
+
+// ---------- render hoja ----------
+let qrCache = {};
+function qrKey(k, t, l) { const key = k + '|' + t + '|' + l; if (!qrCache[key]) qrCache[key] = cajaQR(t, l); return qrCache[key]; }
+function render() {
+  const fecha = fechaLinda(v('fechaEntrega'));
+  const cambiada = fechaOriginal && v('fechaEntrega') && v('fechaEntrega') !== fechaOriginal;
+  $('fechaNota').innerHTML = fechaOriginal ? (cambiada ? `<span style="color:#b26a00">✎ Cambiada — en la nota decía ${fechaLinda(fechaOriginal)}</span> · <a href="#" id="fechaVolver">volver</a>` : 'Tomada de la nota de pedido') : '';
+  if ($('fechaVolver')) $('fechaVolver').onclick = e => { e.preventDefault(); $('fechaEntrega').value = fechaOriginal; render(); };
+  $('hCli').textContent = v('razonSocial') || 'Cliente';
+  $('hPills').innerHTML =
+    (v('np') ? `<div class="pill"><small>NOTA DE PEDIDO</small><b>${esc(v('np'))}</b></div>` : '') +
+    (v('transporte') ? `<div class="pill"><small>TRANSPORTE</small><b>${esc(v('transporte'))}</b></div>` : '') +
+    `<div class="pill hl"><small>ENTREGA ACORDADA</small><b>${esc(fecha || '—')}</b></div>`;
+
+  const series = v('serie') ? v('serie').split(/\s*,\s*/).filter(Boolean).map(s => `<span class="serie">N° ${esc(s)}</span>`).join(' ') : '';
+  const cli = [v('cuit') && `CUIT <b>${esc(v('cuit'))}</b>`, v('telefono') && `Tel. <b>${esc(v('telefono'))}</b>`, v('email') && esc(v('email'))].filter(Boolean).join('<br>');
+  const cs = getContactos();
+  const rec = recibeOtro()
+    ? `<div class="contl">${cs.map((c, i) => i === 0
+        ? `<div class="c1">${esc(c.nombre || 'Contacto')}${c.tel ? ` <small>· ${esc(c.tel)}</small>` : ''}</div>`
+        : `<div class="cx">${esc(c.nombre || 'Alternativo')}${c.tel ? ` · Tel. <b>${esc(c.tel)}</b>` : ''}</div>`).join('')}</div>`
+    : `<div class="v">${esc(v('razonSocial') || '—')}</div><div class="s">${v('telefono') ? 'Tel. <b>' + esc(v('telefono')) + '</b>' : ''}</div>`;
+  $('hInfo').innerHTML =
+    `<div class="box eq"><div class="t"><svg><use href="#i-box"/></svg>Equipo</div><div class="v">${esc(v('modelo')) || '—'}</div>${series}${v('aviso') ? `<div class="aviso">⚠ ${esc(v('aviso'))}</div>` : ''}</div>` +
+    `<div class="dos">
+       <div class="box cl"><div class="t"><svg><use href="#i-user"/></svg>Cliente</div><div class="s" style="margin-top:1mm">${cli || '—'}</div></div>
+       <div class="box"><div class="t"><svg><use href="#i-phone"/></svg>Recibe en destino</div>${rec}</div>
+     </div>` +
+    `<div class="box"><div class="t"><svg><use href="#i-pin"/></svg>Dirección de entrega</div><div class="v">${esc(v('direccion')) || '—'}</div>${v('horario') ? `<div class="s">Horario: <b>${esc(v('horario'))}</b></div>` : ''}</div>`;
+
+  const tel = telQR();
+  const cp = contPrincipal(); const nomQR = cp && cp.nombre && getContactos().length > 1 ? ' · ' + esc(cp.nombre.split(' ')[0]) : '';
+  $('hQrs').innerHTML = qrKey('m', linkMaps(), 'Ubicación (Mapa)') + qrKey('w', tel && 'https://wa.me/' + tel, 'WhatsApp' + nomQR) +
+    qrKey('t', tel && 'tel:+' + tel, 'Llamar' + nomQR) +
+    qrKey('g', v('review'), '⭐ Calificanos').replace('class="qr"', 'class="qr gg"') +
+    '<div class="qrnote">Escaneá con la cámara del celular</div>';
+
+  const items = getItems();
+  const hayObs = !!v('obs');
+  $('hObsBox').style.display = hayObs ? '' : 'none';
+  $('hoja').querySelector('.h-low').classList.toggle('sinobs', !hayObs);
+  const cols = items.length > (hayObs ? 16 : 18) ? 3 : items.length > (hayObs ? 6 : 5) ? 2 : 1;
+  $('hoja').querySelector('.h-low').style.gridTemplateColumns = hayObs ? (items.length > 6 ? '2.3fr 1fr' : '') : '';
+  $('hItems').className = 'lista' + (cols > 1 ? ' c' + cols : '');
+  $('hItems').innerHTML = (items.length ? items : [{ cant: '', desc: '' }]).map(i => `<div class="li"><span></span><b>${esc(i.cant)}</b><div>${esc(i.desc)}</div></div>`).join('');
+  $('hObs').textContent = v('obs');
+  document.title = 'Hoja de Entrega' + (v('razonSocial') ? ' - ' + v('razonSocial') : '') + (v('np') ? ' NP ' + v('np') : '');
+  if (Object.keys(qrCache).length > 60) qrCache = {};
+  escalar();
+}
+
+// ---------- vista previa escalada ----------
+function escalar() {
+  const box = $('prevBox'), h = $('hoja');
+  const s = Math.min(1, box.clientWidth / h.offsetWidth);
+  h.style.transform = `scale(${s})`;
+  box.style.height = (h.offsetHeight * s) + 'px';
+  // aviso si el contenido no entra
+  const low = h.querySelector('.h-low'); const lleno = [...low.querySelectorAll('.box')].some(b => b.scrollHeight > b.clientHeight + 2);
+  $('prevInfo').innerHTML = lleno ? '<span style="color:#c0262d">⚠ Hay texto que no entra: acortá observaciones o ítems</span>' : 'A4 apaisado · 1 hoja';
+}
+window.addEventListener('resize', escalar);
+
+$('fechaEntrega').addEventListener('change', render);
+// ---------- link de Maps -> dirección escrita ----------
+function datosDeLink(txt) {
+  txt = (txt || '').trim();
+  const r = { lat: null, lng: null, lugar: '', corto: false };
+  if (!txt) return r;
+  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(txt)) r.corto = true;
+  let m = txt.match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/)                // "-31.46, -64.13"
+       || txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)                                     // pin exacto del lugar
+       || txt.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)
+       || txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);                                         // centro del mapa
+  if (m) { r.lat = +m[1]; r.lng = +m[2]; }
+  const p = txt.match(/\/maps\/place\/([^/@?]+)/i) || txt.match(/[?&](?:q|query|destination|daddr)=([^&]+)/i);
+  if (p) { const t = decodeURIComponent(p[1].replace(/\+/g, ' ')).trim(); if (!/^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(t)) r.lugar = t; }
+  return r;
+}
+const PROVINCIAS = /^(provincia de\s+)?(buenos aires|caba|ciudad aut[oó]noma de buenos aires|catamarca|chaco|chubut|c[oó]rdoba|corrientes|entre r[ií]os|formosa|jujuy|la pampa|la rioja|mendoza|misiones|neuqu[eé]n|r[ií]o negro|salta|san juan|san luis|santa cruz|santa fe|santiago del estero|tierra del fuego.*|tucum[aá]n)$/i;
+function ponerDireccion(dir, loc, prov) {
+  if (loc && prov && loc.toLowerCase() === prov.toLowerCase()) prov = '';
+  const val = [dir, loc, prov].filter(Boolean).join(', ');
+  $('direccion').value = val; $('direccion').classList.toggle('filled', !!val);
+  render();
+}
+// limpiar lo pegado: saca ", Argentina" y, si pegan un link en la dirección, lo pasa al campo del link
+$('direccion').addEventListener('paste', () => setTimeout(() => {
+  let t = $('direccion').value.trim();
+  const url = t.match(/https?:\/\/\S+/);
+  if (url) { $('maps').value = url[0]; t = t.replace(url[0], '').trim(); if (!t) { $('direccion').value = ''; leerLinkMaps(); return; } }
+  $('direccion').value = t.replace(/,?\s*Argentina\s*$/i, '').replace(/\n{2,}/g, '\n');
+  render();
+}, 30));
+let mapsSeq = 0;
+async function leerLinkMaps() {
+  const nota = $('mapsNota'), d = datosDeLink(v('maps')), seq = ++mapsSeq;
+  nota.style.color = 'var(--gris)';
+  if (!v('maps')) { nota.textContent = ''; return; }
+  if (v('direccion') && !$('direccion').classList.contains('filled')) { nota.textContent = ''; return; }  // ya escribieron la dirección a mano: no la piso
+  if (d.corto && !d.lugar && d.lat === null) {
+    nota.innerHTML = '<span style="color:#b26a00">Es un link corto: el QR funciona igual, pero la dirección no se puede leer desde acá. Para que se complete sola, abrí el link y copiá el link largo de la barra del navegador (o escribí la dirección).</span>';
+    return;
+  }
+  // 1) texto del lugar dentro del link (/maps/place/Calle 123, Ciudad, Provincia)
+  let partes = d.lugar ? d.lugar.split(',').map(s => s.trim()).filter(Boolean).filter(s => !/^argentina$/i.test(s)) : [];
+  const pareceDireccion = partes.length && /\d/.test(partes[0]) || /\+[A-Z0-9]{2}/.test(d.lugar);
+  if (partes.length && (pareceDireccion || d.lat === null)) {
+    const limpiar = s => s.replace(/^[A-Z]?\d{4}[A-Z]{0,3}\s+/, '');   // saca el código postal "X5000 "
+    if (partes.length >= 3) ponerDireccion(partes.slice(0, -2).join(', '), limpiar(partes[partes.length - 2]), partes[partes.length - 1]);
+    else if (partes.length === 2) ponerDireccion(partes[0], limpiar(partes[1]), '');
+    else ponerDireccion(partes[0], '', '');
+    nota.textContent = '📍 Dirección tomada del link. Revisala por las dudas.';
+    return;
+  }
+  // 2) solo coordenadas (o un nombre de comercio): buscar la dirección por coordenadas
+  if (d.lat !== null) {
+    nota.textContent = 'Buscando la dirección de esas coordenadas…';
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=es&lat=${d.lat}&lon=${d.lng}`);
+      const j = await res.json(); if (seq !== mapsSeq) return;
+      const a = j.address || {};
+      let calle = [a.road || a.pedestrian || a.path || '', a.house_number || ''].join(' ').trim();
+      if (!calle) calle = a.neighbourhood || a.suburb || a.hamlet || '';
+      if (d.lugar) calle = d.lugar + (calle ? ' — ' + calle : '');
+      const loc = a.city || a.town || a.village || a.municipality || a.county || '';
+      ponerDireccion(calle || j.display_name || '', loc, a.state || '');
+      nota.textContent = '📍 Dirección aproximada según la ubicación del link. Revisala y corregí la altura si hace falta.';
+    } catch (e) {
+      if (seq !== mapsSeq) return;
+      nota.innerHTML = '<span style="color:#b26a00">No se pudo buscar la dirección (sin conexión). El QR del mapa funciona igual.</span>';
+    }
+    return;
+  }
+  nota.textContent = '';
+}
+$('maps').addEventListener('change', leerLinkMaps);
+$('maps').addEventListener('paste', () => setTimeout(leerLinkMaps, 50));
+
+document.addEventListener('input', e => { if (e.target.matches('input,textarea')) { e.target.classList.remove('filled'); render(); } });
+$('add9').onchange = render;
+$('imprimir').onclick = () => { paso(3); render(); window.print(); };
+$('limpiar').onclick = () => { vaciar(); marcarSug(); addItemRow(); drop.classList.remove('cargado'); $('dropT').textContent = 'Arrastrá la Nota de Pedido (PDF) o hacé clic'; $('dropS').textContent = 'Se completan los datos solos; después podés editar todo.'; $('raw').textContent = ''; estado(''); paso(1); };
+addContacto();
+addItemRow();
+if (document.fonts) document.fonts.ready.then(escalar);
+</script>
 </body>
 </html>
